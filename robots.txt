@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://shalupahan-cmyk.github.io/sitemap.xml
