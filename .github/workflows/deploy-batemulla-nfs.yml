@@ -1,0 +1,63 @@
+name: Deploy Batemulla NFS
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out website
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: batemulla-nfs-source/package-lock.json
+
+      - name: Install game dependencies
+        working-directory: batemulla-nfs-source
+        run: npm ci
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+
+      - name: Build game for a subfolder URL
+        working-directory: batemulla-nfs-source
+        run: npm run build
+
+      - name: Assemble portfolio and game website
+        run: |
+          mkdir -p _site
+          rsync -a --exclude='.git/' --exclude='_site/' --exclude='batemulla-nfs-source/' ./ _site/
+          mkdir -p _site/batemulla-nfs
+          cp -a batemulla-nfs-source/dist/. _site/batemulla-nfs/
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload website artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Publish website
+        id: deployment
+        uses: actions/deploy-pages@v4
